@@ -1,0 +1,29 @@
+# Production-style build of the customer web app (standalone server, no hot reload).
+# Use:  docker compose -f docker-compose.prod.yml up -d --build
+# Joins the backend's network (C:\personal\delivery\delivery\docker-compose.yml),
+# so start the backend stack first:  cd ../delivery && docker compose up -d
+name: delivery-web
+
+services:
+  delivery-web:
+    build:
+      context: .
+      args:
+        # Service name of the API inside delivery-api-network (no /api suffix).
+        BACKEND_URL: ${BACKEND_URL:-http://delivery-app:8080}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Delivery}
+        NEXT_PUBLIC_APP_TAGLINE: ${NEXT_PUBLIC_APP_TAGLINE:-Groceries in minutes}
+    image: delivery-web:latest
+    container_name: delivery-web
+    restart: unless-stopped
+    environment:
+      # Optional runtime secret for the place name in "Detect current location" (see README).
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    ports:
+      - "${WEB_HOST_PORT:-3000}:3000"
+    networks:
+      - delivery-api-network
+
+networks:
+  delivery-api-network:
+    external: true

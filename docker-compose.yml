@@ -1,0 +1,53 @@
+# Customer web app in DEVELOPMENT / DEBUG mode: `next dev` with the source bind-mounted, so edits on the host
+# hot-reload in the browser with no rebuild or restart. The Node.js inspector is exposed on port 9229.
+# Joins the backend's network (C:\personal\delivery\delivery\docker-compose.yml),
+# so start the backend stack first:  cd ../delivery && docker compose up -d
+#
+#   docker compose up -d --build     first time, or after package.json / package-lock.json change
+#   docker compose up -d             afterwards (code changes need nothing)
+#   docker compose logs -f           watch the dev server
+#
+# Attach a debugger: VS Code > Run and Debug > "Docker: attach to Next.js" (see .vscode/launch.json),
+# or open chrome://inspect and add localhost:9229.
+# Production-style build: docker compose -f docker-compose.prod.yml up -d --build
+name: delivery-web
+
+services:
+  delivery-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: delivery-web:dev
+    container_name: delivery-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      # Service name of the API inside delivery-api-network (no /api suffix); read by next.config.ts rewrites.
+      BACKEND_URL: ${BACKEND_URL:-http://delivery-app:8080}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Delivery}
+      NEXT_PUBLIC_APP_TAGLINE: ${NEXT_PUBLIC_APP_TAGLINE:-Groceries in minutes}
+      # Node.js debugger, reachable from the host on 9229.
+      NODE_OPTIONS: --inspect=0.0.0.0:9229
+      # File events from a Windows bind mount do not reach the container; poll instead (see next.config.ts).
+      WATCH_POLL_INTERVAL_MS: "1000"
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "${WEB_HOST_PORT:-3000}:3000"
+      - "${DEBUG_HOST_PORT:-9229}:9229"
+    volumes:
+      # Live source from the host.
+      - .:/app
+      # Keep the Linux dependencies installed in the image and the build cache in the container,
+      # not the Windows ones from the host folder.
+      - node_modules:/app/node_modules
+      - next_cache:/app/.next
+    networks:
+      - delivery-api-network
+
+volumes:
+  node_modules:
+  next_cache:
+
+networks:
+  delivery-api-network:
+    external: true
